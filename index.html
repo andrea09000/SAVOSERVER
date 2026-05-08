@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Random chaos</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      }
+
+      #stage {
+        position: fixed;
+        inset: 0;
+        background: #000;
+      }
+
+      .txt {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: center;
+        color: #fff;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        user-select: none;
+        pointer-events: none;
+        text-shadow: 0 2px 20px rgba(0, 0, 0, 0.7);
+        will-change: transform, opacity, left, top;
+      }
+
+      .center {
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-size: clamp(28px, 6vw, 96px);
+      }
+
+      .img {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: center;
+        pointer-events: none;
+        user-select: none;
+        will-change: transform, opacity, left, top, width, height;
+        opacity: 0.95;
+        filter: saturate(1.1) contrast(1.05);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <script>
+      // Sostituisci questa frase con quello che vuoi (senza contenuti molesti/di odio).
+      const PHRASE = "STAI FERMO E NON ROMPERE";
+      const IMAGE_SRC = "./photo.png";
+
+      const CENTER_HOLD_MS = 3000; // per i primi 3 secondi resta al centro
+      const TEXT_PHASE_MS = 9000; // dopo parte il caos del testo
+      const FADE_TO_BLACK_MS = 600; // transizione a nero prima delle immagini
+
+      const stage = document.getElementById("stage");
+
+      const rand = (min, max) => Math.random() * (max - min) + min;
+      const randi = (min, max) => Math.floor(rand(min, max + 1));
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+      function setElPos(el, x, y) {
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+      }
+
+      function withinViewportPadding(pad = 40) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        return {
+          x: rand(-pad, w + pad),
+          y: rand(-pad, h + pad),
+          w,
+          h,
+        };
+      }
+
+      function spawnText({ centered = false } = {}) {
+        const el = document.createElement("div");
+        el.className = `txt${centered ? " center" : ""}`;
+        el.textContent = PHRASE;
+
+        if (!centered) {
+          const { x, y } = withinViewportPadding(120);
+          const size = rand(18, 110);
+          const rot = rand(-22, 22);
+          const scale = rand(0.75, 1.35);
+
+          setElPos(el, x, y);
+          el.style.fontSize = `${size}px`;
+          el.style.opacity = `${rand(0.55, 1)}`;
+          el.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
+        }
+
+        stage.appendChild(el);
+        return el;
+      }
+
+      function moveTextRandom(el) {
+        const { x, y } = withinViewportPadding(180);
+        const size = rand(18, 120);
+        const rot = rand(-35, 35);
+        const scale = rand(0.7, 1.6);
+        const opacity = rand(0.45, 1);
+
+        setElPos(el, x, y);
+        el.style.fontSize = `${size}px`;
+        el.style.opacity = `${opacity}`;
+        el.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
+      }
+
+      function clearStage() {
+        while (stage.firstChild) stage.removeChild(stage.firstChild);
+      }
+
+      function spawnImage() {
+        const img = document.createElement("img");
+        img.className = "img";
+        img.src = IMAGE_SRC;
+        img.alt = "";
+        img.decoding = "async";
+        img.loading = "eager";
+
+        const { w: vw, h: vh } = withinViewportPadding(0);
+        const base = Math.min(vw, vh);
+
+        // immagini molto più piccole
+        const size = base * rand(0.12, 0.32);
+        const rot = rand(-180, 180);
+
+        // posizione casuale con margine ampio
+        const x = rand(-vw * 0.5, vw * 1.5);
+        const y = rand(-vh * 0.5, vh * 1.5);
+
+        img.style.width = `${size}px`;
+        img.style.height = `${size}px`;
+        setElPos(img, x, y);
+        img.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
+
+        stage.appendChild(img);
+
+        // limita il numero di elementi per non saturare
+        const MAX = 700;
+        while (stage.childNodes.length > MAX) {
+          stage.removeChild(stage.firstChild);
+        }
+      }
+
+      // Timeline
+      const centerText = spawnText({ centered: true });
+
+      // dopo 3 secondi: il testo centrale inizia a muoversi a caso + spawn random
+      let textSpawnTimer = null;
+      let centerMoveTimer = null;
+      let imageSpawnTimer = null;
+
+      setTimeout(() => {
+        // trasforma il testo centrale in “random”
+        centerText.classList.remove("center");
+        moveTextRandom(centerText);
+
+        centerMoveTimer = setInterval(() => moveTextRandom(centerText), 220);
+        textSpawnTimer = setInterval(() => {
+          spawnText({ centered: false });
+          // ripulisci un po' durante la fase testo
+          const MAX_TEXT = 28;
+          while (stage.childNodes.length > MAX_TEXT) stage.removeChild(stage.firstChild);
+        }, 140);
+      }, CENTER_HOLD_MS);
+
+      // dopo la fase testo: elimina tutto, nero, poi immagini casuali
+      setTimeout(() => {
+        if (textSpawnTimer) clearInterval(textSpawnTimer);
+        if (centerMoveTimer) clearInterval(centerMoveTimer);
+
+        // fade-out breve prima del nero pieno
+        stage.style.transition = `opacity ${FADE_TO_BLACK_MS}ms ease`;
+        stage.style.opacity = "0";
+
+        setTimeout(() => {
+          clearStage();
+          stage.style.transition = "";
+          stage.style.opacity = "1";
+          stage.style.background = "#000";
+
+          // spawn immagini random a raffica
+          imageSpawnTimer = setInterval(() => {
+            // qualche frame: anche “flash” di opacità casuale
+            stage.style.opacity = `${rand(0.85, 1)}`;
+            spawnImage();
+          }, 20);
+        }, FADE_TO_BLACK_MS + 30);
+      }, CENTER_HOLD_MS + TEXT_PHASE_MS);
+
+      // resize handler per mantenere randomness sensata
+      window.addEventListener("resize", () => {
+        // niente di speciale: i nuovi spawn useranno le nuove dimensioni
+      });
+    </script>
+  </body>
+</html>
+
